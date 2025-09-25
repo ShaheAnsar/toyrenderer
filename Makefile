@@ -1,8 +1,8 @@
 TARGET=ogl.out
 
 
-SRC=$(shell fd "\.(cpp)$$" ./src)
-CSRC=$(shell fd "\.c$$" ./src)
+SRC=$(shell fd "\.(cpp)$$" src)
+CSRC=$(shell fd "\.c$$" src)
 OBJ=$(foreach i,$(SRC),$(i:src/%.cpp=obj/%.o)) $(CSRC:src/%.c=obj/%.o)
 
 VSHADERS=$(shell fd "\.vert$$" ./shaders/)

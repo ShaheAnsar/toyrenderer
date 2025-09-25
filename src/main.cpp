@@ -21,6 +21,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <../include/stb_image.h>
 #include <GLFW/glfw3.h>
+#define GLM_ENABLE_EXPERIMENTAL
 #include <glm/vec4.hpp>
 #include <glm/vec3.hpp>
 #include <glm/mat4x4.hpp>

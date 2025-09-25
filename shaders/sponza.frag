@@ -62,7 +62,7 @@ vec4 calc_diffuse() {
   //vec4 tlight = vec4( diffuse_c.xyz, 1.0f ) * vec4( plight_cel * pcolor.xyz +
 						//dlight_cel * dlight_color.xyz, 1.0f);
   //return tlight * adsn.y * diffuse_tex;
-  return vec4(vec3( plight_d + dlight_d ), 1.0f) * adsn.y * diffuse_tex * vec4(diffuse_c.rgb, 1.0f); /* texture(diffuse_t, uv)*/;
+  return vec4(vec3( plight_d + dlight_d ), 1.0f) * vec4(adsn.yyy, 1.0f) * diffuse_tex * vec4(diffuse_c.rgb, 1.0f); /* texture(diffuse_t, uv)*/;
 }
 
 vec4 calc_specular() {

@@ -1,0 +1,13 @@
+locations:
+  input:
+    POSITION: 3
+    NORMAL: 4
+    UV: 5
+  output:
+    COLOR: 0
+  uniform_buffers:
+    - buffer:
+        type: "uniform"
+        name: "plight"
+        desc: "Point light"
+
