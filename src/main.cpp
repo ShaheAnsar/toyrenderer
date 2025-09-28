@@ -184,7 +184,7 @@ static void setup() {
   mlog << "Initialized GLAD";
   glEnable(GL_PROGRAM_POINT_SIZE);
   glEnable(GL_DEPTH_TEST);
-  glEnable(GL_STENCIL_TEST);
+  //glEnable(GL_STENCIL_TEST);
   glEnable(GL_CULL_FACE);
   glEnable(GL_DEBUG_OUTPUT);
   glEnable(GL_BLEND);
@@ -233,7 +233,7 @@ int main(void) {
   };
 
   Rend::Shader sponza_v("./shaders/sponza_v.spv", GL_VERTEX_SHADER);
-  Rend::Shader sponza_f("./shaders/sponza_f.spv", GL_FRAGMENT_SHADER);
+  Rend::Shader sponza_f("./shaders/sponza_test.gen_f.spv", GL_FRAGMENT_SHADER);
   Rend::ShaderProgram sponza_prog({sponza_v, sponza_f});
   sponza_prog.use_program();
 
@@ -744,7 +744,7 @@ int main(void) {
       glBindVertexArray(skybox_vao);
       glBindBufferBase(GL_UNIFORM_BUFFER, 5, skybox_ubo);
       skybox_prog.use_program();
-      glDrawArrays(GL_TRIANGLES, 0, skyboxVertices.size() / 3);
+      //glDrawArrays(GL_TRIANGLES, 0, skyboxVertices.size() / 3);
 
       buddha_fb.bind();
       buddha_ubo.bind(5);
@@ -780,7 +780,8 @@ int main(void) {
       quad_prog2.use_program();
       postfx_colorT.bind(0);
       glDrawArrays(GL_TRIANGLES, 0, quad.size() / 4);
-      glDepthMask(0xff);
+      //glDepthMask(0xff);
+	  glDepthMask(GL_TRUE);
     } else {
       glBindFramebuffer(GL_FRAMEBUFFER, 0);
       sim_ubo.buffer = mainDCamera.getViewM();

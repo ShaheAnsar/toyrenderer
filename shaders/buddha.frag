@@ -55,7 +55,8 @@ vec4 calc_diffuse(){
 
   float t = min(1.0f, 1.0f/pfalloff) * clamp(dot(normal, normalize( pos_int.xyz - pos )), 0.0f, 1.0f);
   t += clamp(dlight_direction.w * dot(normal, normalize( -dlight_direction.xyz)), 0.0f, 1.0f);
-  return vec4( texture(cel_shade, vec2(0.0f, t)).rgb, 1.0f ) * _color;
+  //return vec4( texture(cel_shade, vec2(0.0f, t)).rgb, 1.0f ) * _color;
+  return vec4(vec3(t), 1.0f);
 
 }
 
@@ -66,7 +67,8 @@ vec4 calc_specular(){
   float t = min(1.0f, 1.0f/pfalloff) * clamp(dot(normalize( reflect(pos - pos_int.xyz, normal) ),
 		      normalize( camera.position.xyz - pos)), 0.0f, 1.0f);
   t = pow(t, 32);
-  return vec4( texture(cel_shade, vec2(0, t)).rgb, 1.0f );
+  //return vec4( texture(cel_shade, vec2(0, t)).rgb, 1.0f );
+  return vec4(vec3(t), 0.0f);
   //return vec4(vec3( step(0.2f, t) ), 1.0f);
 }
 

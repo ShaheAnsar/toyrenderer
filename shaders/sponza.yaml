@@ -1,13 +1,91 @@
-locations:
-  input:
-    POSITION: 3
-    NORMAL: 4
-    UV: 5
-  output:
-    COLOR: 0
-  uniform_buffers:
-    - buffer:
-        type: "uniform"
-        name: "plight"
-        desc: "Point light"
-
+input:
+  - pos:
+      type: vec3
+      location: 3
+  - normal:
+      type: vec3
+      location: 4
+  - uv: 
+      type: vec2
+      location: 5
+output:
+  - color:
+      type: vec4
+      location: 0
+buffer_types:
+  Camera:
+    - position:
+        type: vec4
+        desc: "Position of camera"
+    - up:
+        type: vec4
+        desc: "Vector indication up of camera"
+    - dir:
+        type: vec4
+        desc: "Direction in which camera is pointing"
+  Debug:
+    - adsn:
+        type: vec4
+        desc: "Ambient, Diffuse, Specular, Normal mods"
+  PointLight:
+    - pos_int:
+        type: vec4
+        desc: "Position(x,y,z) + Intensity(w)"
+    - pcolor:
+        type: vec4
+        desc: "Color"
+    - fallof_c:
+        type: vec4
+        desc: "Falloff coefficients"
+  DirectionalLight:
+    - dlight_direction:
+        type: vec4
+        desc: "Direction of dir light"
+    - dlight_color:
+        type: vec4
+        desc: "Color of dir light"
+  SimpleMaterial:
+    - ambient_c:
+        type: vec4
+        desc: "Ambient color"
+    - diffuse_c:
+        type: vec4
+        desc: "Diffuse color"
+    - specular_c:
+        type: vec4
+        desc: "Specular color"
+uniform_buffers:
+  - plight:
+      type: "PointLight"
+      desc: "Point Light UBO"
+      binding: 0
+  - dlight:
+      type: "DirectionalLight"
+      desc: "DirectionalLight UBO"
+      binding: 4
+  - camera:
+      type: "Camera"
+      binding: 2
+  - debug:
+      type: "Debug"
+      binding: 3
+  - mat:
+      type: "SimpleMaterial"
+      binding: 1
+textures:
+  - ambient_t:
+      type: "sampler2D"
+      desc: "Ambient color texture"
+      binding: 0
+  - diffuse_t:
+      type: "sampler2D"
+      desc: "Diffuse color texture"
+      binding: 1
+  - specular_t:
+      type: "sampler2D"
+      desc: "Specular color texture"
+      binding: 2
+  - normal_t:
+      type: "sampler2D"
+      desc: "Normal texture"
+      binding: 3

@@ -18,7 +18,7 @@ layout(std140, binding = 4) uniform dlight {
 };
 
 layout(std140, binding = 1) uniform mat{
-  vec4 ambient_c; // <R, G, B, [Texture exists? 1 if true, 0 if yes]>
+  vec4 ambient_c; // <R, G, B, [Texture exists? 1 if true, 0 if no]>
   vec4 diffuse_c;
   vec4 specular_c;
 //  uvec4 bitmap; // Bit 0 corespons to an existing normal map

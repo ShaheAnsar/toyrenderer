@@ -1,0 +1,10 @@
+input:
+  - pos:
+      type: vec3
+      location: 0
+  - normal:
+      type: vec3
+      location: 1
+  - uv:
+      type: vec2
+      location: 2
