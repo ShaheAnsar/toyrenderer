@@ -1,4 +1,5 @@
 tags
+\#*
 TAGS
 tags*
 *tags
@@ -9,3 +10,5 @@ tags*
 *.spv
 *.log
 *\~
+assets/*
+build/*

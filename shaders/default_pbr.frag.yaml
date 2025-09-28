@@ -1,0 +1,81 @@
+input:
+  - pos:
+      type: vec3
+      location: 0
+  - normal:
+      type: vec3
+      location: 1
+  - uv:
+      type: vec2
+      location: 2
+output:
+  - o_col: # Output color
+      type: vec4
+      location: 0
+buffer_types:
+  Camera:
+    - position:
+        type: vec4
+        desc: "Position of camera"
+    - up:
+        type: vec4
+        desc: "Vector indication up of camera"
+    - dir:
+        type: vec4
+        desc: "Direction in which camera is pointing"
+  Debug:
+    - adsn:
+        type: vec4
+        desc: "Ambient, Diffuse, Specular, Normal mods"
+  PointLight:
+    - pos_int:
+        type: vec4
+        desc: "Position(x,y,z) + Intensity(w)"
+    - pcolor:
+        type: vec4
+        desc: "Color"
+    - fallof_c:
+        type: vec4
+        desc: "Falloff coefficients"
+  PointLightArray:
+    - plights:
+        type: vec4[16];
+        desc: "Array of all point lights"
+    - len:
+        type: int
+        desc: "Number of point lights in above array"
+  DirectionalLight:
+    - dlight_direction:
+        type: vec4
+        desc: "Direction of dir light"
+    - dlight_color:
+        type: vec4
+        desc: "Color of dir light"
+  SimpleCookTorrMat:
+    - roughness:
+        type: float
+        desc: "Roughness of surface"
+    - metallicness:
+        type: float
+        desc: "Metallicness of surface"
+    - clear_coat:
+        type: float
+        desc: "How much clear coat is applied"
+uniform_buffers:
+  - plight:
+      type: "PointLight"
+      desc: "Point Light UBO"
+      binding: 0
+  - dlight:
+      type: "DirectionalLight"
+      desc: "DirectionalLight UBO"
+      binding: 4
+  - camera:
+      type: "Camera"
+      binding: 2
+  - debug:
+      type: "Debug"
+      binding: 3
+  - mat:
+      type: "SimpleMaterial"
+      binding: 1

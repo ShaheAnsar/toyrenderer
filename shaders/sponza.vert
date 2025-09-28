@@ -12,6 +12,7 @@ layout(location = 5) out vec2 ouv;
 layout(std140, binding = 5) uniform uniform_buffer {
   mat4 mvp;
   mat4 model;
+  mat4 normalM;
   vec4 texcoord_offset;
 };
 
@@ -19,5 +20,5 @@ void main() {
   gl_Position = mvp * vec4(pos, 1.0f);
   opos = ( model * vec4(pos, 1.0f) ).xyz;
   ouv = uv;
-  onormal = ( model*vec4( normal, 0.0f ) ).xyz;
+  onormal = normalize( ( model*vec4( normal, 0.0f ) ).xyz );
 }
