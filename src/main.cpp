@@ -265,6 +265,7 @@ struct Sponza{
       mesh_inst.ubo.bind(6);
       glBindVertexArray(mesh.vao);
       for (auto &[mat_i, i, len] : mesh.mat_tuples) {
+		mesh.mats[mat_i]	
         if (mesh.mats[mat_i].ambient_t >= 0)
           tex_man.get( mesh.mats[mat_i].ambient_t ).bind(0);
         if (mesh.mats[mat_i].diffuse_t >= 0)
@@ -498,24 +499,31 @@ struct PBRModel{
 };
 
 struct PBRModelTextured : public PBRModel {
-	GLuint textures[3];
+	GLuint textures[4];
 	PBRModelTextured() : PBRModel("./shaders/textured_pbr_v.spv", "./shaders/textured_pbr_f.spv") {
 		// Get textures
-		const int ALBEDO = 0, METALLIC = 1, ROUGH = 2;
+		const int ALBEDO = 0, METALLIC = 1, ROUGH = 2, NORMAL = 3;
 		std::string texture_paths[] = {"./assets/materials/streaky-metal1-ue/streaky-metal1_albedo.png",
 		"./assets/materials/streaky-metal1-ue/streaky-metal1_metallic.png",
-		"./assets/materials/streaky-metal1-ue/streaky-metal1_roughness.png"};
-		unsigned char* texture_data[3];
-		int tw[3], th[3], tn[3];
-		for(int i = 0; i < 3; i++) {
+		"./assets/materials/streaky-metal1-ue/streaky-metal1_roughness.png",
+		"./assets/materials/streaky-metal1-ue/streaky-metal1_normal-dx.png"};
+		//std::string texture_paths[] = {
+		//	"./assets/materials/rock-wall-mortar-ue/rock-wall-mortar_albedo.png",
+		//	"./assets/materials/rock-wall-mortar-ue/rock-wall-mortar_metallic.png",
+		//	"./assets/materials/rock-wall-mortar-ue/rock-wall-mortar_roughness.png",
+		//	"./assets/materials/rock-wall-mortar-ue/rock-wall-mortar_normal-dx.png",
+		//};
+		unsigned char* texture_data[4];
+		int tw[4], th[4], tn[4];
+		for(int i = 0; i < 4; i++) {
 			texture_data[i] = stbi_load(texture_paths[i].data(), tw + i, th + i, tn + i, 0);
 			if(!texture_data[i])
 				err("Unable to load texture!");
 			mlog << "Texture: " << texture_paths[i] << "\n"
 				<< "Tw: " << tw[i] << ", Th: " << th[i] << ", Tn: " << tn[i];
 		}
-		glGenTextures(3, (GLuint*)&textures);
-		for(int i = 0; i < 3; i++) {
+		glGenTextures(4, (GLuint*)&textures);
+		for(int i = 0; i < 4; i++) {
 			GLuint image_format = GL_RGB; if(tn[i] > 3) image_format = GL_RGBA;
 			glActiveTexture(GL_TEXTURE0 + i);
 			glBindTexture(GL_TEXTURE_2D, textures[i]);
@@ -543,29 +551,29 @@ struct PBRModelTextured : public PBRModel {
 		glBindBuffer(GL_UNIFORM_BUFFER, mvp_buf_ubo);
 		glBufferData(GL_UNIFORM_BUFFER, sizeof(uniform_buffer_3d), &mvp_buf, GL_DYNAMIC_READ);
 		glBindBufferBase(GL_UNIFORM_BUFFER, 6, mvp_buf_ubo);
-		for(int i = 0; i < 3; i++) {
+		for(int i = 0; i < 4; i++) {
 			glActiveTexture(GL_TEXTURE0 + i);
 			glBindTexture(GL_TEXTURE_2D, textures[i]);
 		}
 	}
 };
 
-struct ReflectivePlane : public Renderable{
-	Rend::Shader _v;
-	Rend::Shader _f;
-	Rend::ShaderProgram sprog;
-	float* vertices;
-	GLuint vbo, vao;
-	glm::vec3 position;
-	glm::vec3 scale;
-	glm::quat rotation;
-	glm::mat4 model;
-	uniform_buffer_3d mvp_buf;
-	GLuint mvp_buf_ubo;
-	ReflectivePlane() : _v("./shaders/
-	{
-	}
-};
+//struct ReflectivePlane : public Renderable{
+//	Rend::Shader _v;
+//	Rend::Shader _f;
+//	Rend::ShaderProgram sprog;
+//	float* vertices;
+//	GLuint vbo, vao;
+//	glm::vec3 position;
+//	glm::vec3 scale;
+//	glm::quat rotation;
+//	glm::mat4 model;
+//	uniform_buffer_3d mvp_buf;
+//	GLuint mvp_buf_ubo;
+//	ReflectivePlane() :
+//	{
+//	}
+//};
 
 static void setup() {
   flog.rdbuf()->pubsetbuf(0,0);

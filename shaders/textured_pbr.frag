@@ -34,6 +34,7 @@ layout(std140, binding = 0) uniform time_ubo {
 layout(binding = 0) uniform sampler2D albedo;
 layout(binding = 1) uniform sampler2D metal;
 layout(binding = 2) uniform sampler2D rough;
+layout(binding = 3) uniform sampler2D normal_map;
 
 
 
@@ -75,6 +76,27 @@ float pNoise(vec2 p, int res){
 	return nf*nf*nf*nf;
 }
 
+mat3 cotangent_frame( vec3 N, vec3 p, vec2 uv ) { // get edge vectors of the pixel triangle
+	vec3 dp1 = dFdx( p );
+	vec3 dp2 = dFdy( p );
+	vec2 duv1 = dFdx( uv );
+	vec2 duv2 = dFdy( uv );
+	// solve the linear system
+	vec3 dp2perp = cross( dp2, N );
+	vec3 dp1perp = cross( N, dp1 );
+	vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+	vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;   // construct a scale-invariant frame 
+	float invmax = inversesqrt( max( dot(T,T), dot(B,B) ) );
+	return mat3( T * invmax, B * invmax, N ); 
+}
+
+vec3 perturb_normal(vec3 norm, vec3 v, vec2 uv) {
+	vec3 norm2 = texture(normal_map, uv).xyz - 0.5f;
+	norm2 *= 2;
+	mat3 TBN = cotangent_frame(norm, v, uv);
+	return normalize(TBN * norm2);
+}
+
 float D_GGX(vec3 N, vec3 h, float r) {
 	float dNh = clamp(dot(N, h), 0.0, 1.0);
 	float a = dNh * r; 
@@ -86,7 +108,7 @@ float G_SmithGGXCorr(vec3 N, vec3 v, vec3 l, float r) {
 	r *= r;
 	float dNv = abs(dot(N, v)) + 1e-5;
 	float dNl = clamp(dot(N, l), 0.0, 1.0) + 1e-5;
-	float GGXV = dNl * sqrt(dNv*dNv * (1.0 - r) 
+	float GGXV = dNl * (dNv*dNv * (1.0 - r) 
 			+ r);
 	float GGXL = dNv * (dNl * dNl * (1.0 - r) 
 			+ r);
@@ -134,7 +156,6 @@ vec3 calc_point(vec3 norm, vec3 view, vec3 f0, vec3 base_color, float r, float m
 	kD *= 1.0 - m;
 	vec3 spec = vec3(D_GGX(norm, h, r)*G_SmithGGXCorr(norm, view, light, r)
 		* F);
-	spec /= 4.0*max(dot(norm, view), 0.0)*max(dot(norm, light), 0.0) + 1e-5;
 	vec3 diff = Fd_Lambert()*kD*base_color.rgb;
 	return (spec + diff) * max(dot(norm, light), 0.0)*radiance;
 }
@@ -151,7 +172,6 @@ vec3 calc_directional(vec3 norm, vec3 view, vec3 f0, vec3 base_color, float r, f
 	kD *= 1.0 - m;
 	vec3 spec = vec3(D_GGX(norm, h, r)*G_SmithGGXCorr(norm, view, light, r)
 		* F);
-	spec /= 4.0*max(dot(norm, view), 0.0)*max(dot(norm, light), 0.0) + 1e-3;
 	vec3 diff = Fd_Lambert()*kD*base_color.rgb;
 	return (spec + diff) * max(dot(norm, light), 0.0)*radiance;
 }
@@ -159,18 +179,16 @@ vec3 calc_directional(vec3 norm, vec3 view, vec3 f0, vec3 base_color, float r, f
 void main() {
 	vec3 norm = normalize(normal);
 	vec3 view = normalize(cam_pos.xyz - pos);
-	//float r = constants[ROUGHNESS]; //* pNoise(uv, 4);
+	norm = perturb_normal(norm, view, uv);
+	norm = normalize(norm);
 	float r = texture(rough, uv).r;
 	float m = texture(metal, uv).r;
 	vec3 base_color = texture(albedo, uv).rgb;
 	r *= r;
 	float refl = 0.04f;
-	//vec3 f0 = 0.16 * refl * refl * (1.0 - m) + base_color.rgb * m;
 	vec3 f0 = mix(refl*vec3(1.0), base_color.rgb, m);
 	col.a = 1.0f;
 	col.rgb = calc_directional(norm, view, f0, base_color, r, m) + calc_point(norm, view, f0, base_color, r, m) + 0.2 * base_color.rgb;
 	col.rgb = col.rgb/(col.rgb + vec3(1.0));
-	//col = texture(rough, uv);
-	//col.rgb = pow(col.rgb, vec3(1.0/2.2));
-	//col.rgb =  vec3(r);
+	col.rgb = pow(col.rgb, vec3(1.0/2.2));
 }
