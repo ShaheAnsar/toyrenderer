@@ -158,11 +158,9 @@ vec3 calc_directional(vec3 norm, vec3 view, vec3 f0, float r, float m) {
 void main() {
 	vec3 norm = normalize(normal);
 	vec3 view = normalize(cam_pos.xyz - pos);
-	//float r = constants[ROUGHNESS]; //* pNoise(uv, 4);
-	float r = clamp(2*pNoise(uv * 10000 + 100.0*time, 100), 0.0, 0.9) + 0.1;
+	float r = constants[ROUGHNESS]; //* pNoise(uv, 4);
 	r *= r;
-	//float m = constants[METALLIC];
-	float m = 1.0 - clamp(2*pNoise(uv * 10000 + 100.0*time, 100), 0.0, 1.0);
+	float m = constants[METALLIC];
 	float refl = constants[FRESNEL];
 	//vec3 f0 = 0.16 * refl * refl * (1.0 - m) + base_color.rgb * m;
 	vec3 f0 = mix(refl*vec3(1.0), base_color.rgb, m);

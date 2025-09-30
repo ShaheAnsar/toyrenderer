@@ -153,6 +153,11 @@ void  APIENTRY debugCallback(GLenum source, GLenum type, GLuint id, GLenum sever
 
 }
 
+struct Renderable{
+	virtual void draw() = 0;
+	virtual void tick() = 0;
+};
+
 struct Sponza{
 	Rend::Shader _v;
 	Rend::Shader _f;
@@ -341,8 +346,8 @@ struct PBRModel{
 	GLuint prop_ubo;
 	unsigned int sphereVAO;
 	unsigned int indexCount;
-	PBRModel() : _v("./shaders/default_pbr_v.spv", GL_VERTEX_SHADER),
-	_f("./shaders/default_pbr_f.spv", GL_FRAGMENT_SHADER), sprog({_v, _f}),
+	PBRModel(std::string _vs = "./shaders/default_pbr_v.spv", std::string _fs = "./shaders/default_pbr_f.spv") : _v(_vs, GL_VERTEX_SHADER),
+	_f(_fs, GL_FRAGMENT_SHADER), sprog({_v, _f}),
 	vertices(cube_vertices), model(1.0f), rotation(glm::cos(0.0f), glm::vec3(0.0f)), position(0.0f), scale(1.0f),
 	sphereVAO(0), indexCount(0)
 	{
@@ -375,7 +380,7 @@ struct PBRModel{
 		glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	}
 
-	void tick(glm::mat4 perspectiveM, glm::mat4 viewM) {
+	void tick(glm::mat4& perspectiveM, glm::mat4& viewM) {
 		model = glm::mat4(1.0f);
 		model = glm::scale(glm::mat4(1.0f), scale) * model;
 		model = glm::toMat4(rotation) * model;
@@ -490,7 +495,74 @@ struct PBRModel{
 		//glDrawArrays(GL_TRIANGLES, 0, 36);
 		//glDisable(GL_CULL_FACE);
 	}
-	void renderSphere()
+};
+
+struct PBRModelTextured : public PBRModel {
+	GLuint textures[3];
+	PBRModelTextured() : PBRModel("./shaders/textured_pbr_v.spv", "./shaders/textured_pbr_f.spv") {
+		// Get textures
+		const int ALBEDO = 0, METALLIC = 1, ROUGH = 2;
+		std::string texture_paths[] = {"./assets/materials/streaky-metal1-ue/streaky-metal1_albedo.png",
+		"./assets/materials/streaky-metal1-ue/streaky-metal1_metallic.png",
+		"./assets/materials/streaky-metal1-ue/streaky-metal1_roughness.png"};
+		unsigned char* texture_data[3];
+		int tw[3], th[3], tn[3];
+		for(int i = 0; i < 3; i++) {
+			texture_data[i] = stbi_load(texture_paths[i].data(), tw + i, th + i, tn + i, 0);
+			if(!texture_data[i])
+				err("Unable to load texture!");
+			mlog << "Texture: " << texture_paths[i] << "\n"
+				<< "Tw: " << tw[i] << ", Th: " << th[i] << ", Tn: " << tn[i];
+		}
+		glGenTextures(3, (GLuint*)&textures);
+		for(int i = 0; i < 3; i++) {
+			GLuint image_format = GL_RGB; if(tn[i] > 3) image_format = GL_RGBA;
+			glActiveTexture(GL_TEXTURE0 + i);
+			glBindTexture(GL_TEXTURE_2D, textures[i]);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_MIRRORED_REPEAT);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw[i], th[i], 0, image_format, GL_UNSIGNED_BYTE, texture_data[i]);
+			glGenerateMipmap(GL_TEXTURE_2D);
+			stbi_image_free(texture_data[i]);
+			glBindTexture(GL_TEXTURE_2D, 0);
+		}
+	}
+
+	void tick(glm::mat4& perspectiveM, glm::mat4& viewM) {
+		model = glm::mat4(1.0f);
+		model = glm::scale(glm::mat4(1.0f), scale) * model;
+		model = glm::toMat4(rotation) * model;
+		model = glm::translate(glm::mat4(1.0f), position) * model;
+		mvp_buf.mvp = perspectiveM * viewM * model;
+		mvp_buf.model = model;
+		mvp_buf.normalM = glm::mat4(1.0f);
+		mvp_buf.texcoord_offset = glm::vec4(0.0f);
+		glGenBuffers(1, &mvp_buf_ubo);
+		glBindBuffer(GL_UNIFORM_BUFFER, mvp_buf_ubo);
+		glBufferData(GL_UNIFORM_BUFFER, sizeof(uniform_buffer_3d), &mvp_buf, GL_DYNAMIC_READ);
+		glBindBufferBase(GL_UNIFORM_BUFFER, 6, mvp_buf_ubo);
+		for(int i = 0; i < 3; i++) {
+			glActiveTexture(GL_TEXTURE0 + i);
+			glBindTexture(GL_TEXTURE_2D, textures[i]);
+		}
+	}
+};
+
+struct ReflectivePlane : public Renderable{
+	Rend::Shader _v;
+	Rend::Shader _f;
+	Rend::ShaderProgram sprog;
+	float* vertices;
+	GLuint vbo, vao;
+	glm::vec3 position;
+	glm::vec3 scale;
+	glm::quat rotation;
+	glm::mat4 model;
+	uniform_buffer_3d mvp_buf;
+	GLuint mvp_buf_ubo;
+	ReflectivePlane() : _v("./shaders/
 	{
 	}
 };
@@ -586,7 +658,7 @@ int main(void) {
   glBindBufferBase(GL_UNIFORM_BUFFER, 5, sponza_light_ubo);
   glBindBuffer(GL_UNIFORM_BUFFER, 0);
   Sponza sponza;
-  PBRModel pbr_model;
+  PBRModelTextured pbr_model;
   sponza.sprog.use_program();
   glBindVertexArray(sponza.mesh.vao);
   glBindBuffer(GL_ARRAY_BUFFER, sponza.mesh.vbo);
@@ -807,8 +879,8 @@ int main(void) {
     ImGui::InputFloat4("Sponza Rotation [vhat, u]", &sponza.mesh_inst.rotation[0]);
 	ImGui::InputFloat3("Cube Position", &pbr_model.position[0]);
 	ImGui::InputFloat3("Cube Scale", &pbr_model.scale[0]);
-	ImGui::InputFloat4("Rough, F0, Metal", &pbr_model.properties[0][0]);
-	ImGui::InputFloat3("Cube Color", &pbr_model.properties[1][0]);
+	//ImGui::InputFloat4("Rough, F0, Metal", &pbr_model.properties[0][0]);
+	//ImGui::InputFloat3("Cube Color", &pbr_model.properties[1][0]);
     if(ImGui::Button("Switch Render")) {
       switch_render = !switch_render;
     }
@@ -929,8 +1001,8 @@ int main(void) {
     if(!switch_render)
     {
       pre_fx.bind();
-	  sponza.mesh_inst.tick(perspectiveM, viewM);
-	  sponza.draw();
+	  //sponza.mesh_inst.tick(perspectiveM, viewM);
+	  //sponza.draw();
 	  pbr_model.tick(perspectiveM, viewM);
 	  pbr_model.draw();
 	  glBindFramebuffer(GL_FRAMEBUFFER, 0);
