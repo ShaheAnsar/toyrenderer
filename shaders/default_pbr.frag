@@ -26,6 +26,11 @@ layout(std140, binding = 1) uniform camera_ubo {
 	vec4 cam_pos;
 };
 
+layout(std140, binding = 0) uniform time_ubo {
+	float time;
+	float dt;
+};
+
 layout(std140, binding = 7) uniform pbr_constants {
 	vec4 constants; // 0 - Roughness
 	vec4 base_color; // Base color
@@ -76,20 +81,36 @@ float D_GGX(vec3 N, vec3 h, float r) {
 	return k * 	k * (1/PI);
 }
 
-float V_SmithGGXCorr(vec3 N, vec3 v, vec3 l, float r) {
+float G_SmithGGXCorr(vec3 N, vec3 v, vec3 l, float r) {
+	r *= r;
 	float dNv = abs(dot(N, v)) + 1e-5;
 	float dNl = clamp(dot(N, l), 0.0, 1.0) + 1e-5;
-	float GGXV = dNl * (dNv * (1.0 - r) 
+	float GGXV = dNl * sqrt(dNv*dNv * (1.0 - r) 
 			+ r);
-	float GGXL = dNv * (dNl * (1.0 - r) 
+	float GGXL = dNv * (dNl * dNl * (1.0 - r) 
 			+ r);
 	return 0.5/(GGXV + GGXL);
 }
+
+float G_SchlickGGX(vec3 n, vec3 v, float r) {
+	float k = r/8.0;
+	float num = max(dot(n, v), 0.0);
+	float denom = num * (1.0 - k) + k;
+	return num/denom;
+}
+
+float G_Smith(vec3 n, vec3 v, vec3 l, float r) {
+	float ggx1 = G_SchlickGGX(n, l, r);
+	float ggx2 = G_SchlickGGX(n, v, r);
+	return ggx1 * ggx2;
+}
+
 
 vec3 F_Schlick(float u, vec3 f0) {
 	float f = pow(1.0 - u, 5.0);
 	return vec3(f) + f0 * (1.0 - f);
 }
+
 
 float Fd_Lambert() {
 	return 1.0/PI;
@@ -106,11 +127,11 @@ vec3 calc_point(vec3 norm, vec3 view, vec3 f0, float r, float m) {
 	vec3 light = normalize(pos_int.xyz - pos);
 	vec3 h = view + light;
 	h = normalize(h);
-	vec3 F = F_Schlick(clamp(dot(h, view), 0.0, 1.0), f0);
+	vec3 F = F_Schlick(clamp(dot(h, light), 0.0, 1.0), f0);
 	vec3 kD = vec3(1.0) - F;
 	vec3 kS = F;
 	kD *= 1.0 - m;
-	vec3 spec = vec3(D_GGX(norm, h, r)*V_SmithGGXCorr(norm, view, light, r)
+	vec3 spec = vec3(D_GGX(norm, h, r)*G_SmithGGXCorr(norm, view, light, r)
 		* F);
 	spec /= 4.0*max(dot(norm, view), 0.0)*max(dot(norm, light), 0.0) + 1e-5;
 	vec3 diff = Fd_Lambert()*kD*base_color.rgb;
@@ -123,11 +144,11 @@ vec3 calc_directional(vec3 norm, vec3 view, vec3 f0, float r, float m) {
 	vec3 light = normalize(-direction_intensity.xyz);
 	vec3 h = view + light;
 	h = normalize(h);
-	vec3 F = F_Schlick(clamp(dot(h, view), 0.0, 1.0), f0);
+	vec3 F = F_Schlick(clamp(dot(h, light), 0.0, 1.0), f0);
 	vec3 kD = vec3(1.0) - F;
 	vec3 kS = F;
 	kD *= 1.0 - m;
-	vec3 spec = vec3(D_GGX(norm, h, r)*V_SmithGGXCorr(norm, view, light, r)
+	vec3 spec = vec3(D_GGX(norm, h, r)*G_SmithGGXCorr(norm, view, light, r)
 		* F);
 	spec /= 4.0*max(dot(norm, view), 0.0)*max(dot(norm, light), 0.0) + 1e-3;
 	vec3 diff = Fd_Lambert()*kD*base_color.rgb;
@@ -137,14 +158,17 @@ vec3 calc_directional(vec3 norm, vec3 view, vec3 f0, float r, float m) {
 void main() {
 	vec3 norm = normalize(normal);
 	vec3 view = normalize(cam_pos.xyz - pos);
-	float r = constants[ROUGHNESS]; //* pNoise(uv, 4);
+	//float r = constants[ROUGHNESS]; //* pNoise(uv, 4);
+	float r = clamp(2*pNoise(uv * 10000 + 100.0*time, 100), 0.0, 0.9) + 0.1;
 	r *= r;
-	float m = constants[METALLIC];
+	//float m = constants[METALLIC];
+	float m = 1.0 - clamp(2*pNoise(uv * 10000 + 100.0*time, 100), 0.0, 1.0);
 	float refl = constants[FRESNEL];
 	//vec3 f0 = 0.16 * refl * refl * (1.0 - m) + base_color.rgb * m;
 	vec3 f0 = mix(refl*vec3(1.0), base_color.rgb, m);
 	col.a = 1.0f;
-	col.rgb = calc_directional(norm, view, f0, r, m) + calc_point(norm, view, f0, r, m) + 0.03*base_color.rgb;
+	col.rgb = calc_directional(norm, view, f0, r, m) + calc_point(norm, view, f0, r, m) + 0.2 * base_color.rgb;
 	col.rgb = col.rgb/(col.rgb + vec3(1.0));
-	col.rgb = pow(col.rgb, vec3(1.0/2.2));
+	//col.rgb = pow(col.rgb, vec3(1.0/2.2));
+	//col.rgb =  vec3(r);
 }

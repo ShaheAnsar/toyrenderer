@@ -794,7 +794,9 @@ int main(void) {
     ImGui::InputFloat("Ambient Scaler", &debug_ubo_1.adsn[0]);
     ImGui::InputFloat("Diffuse Scaler", &debug_ubo_1.adsn[1]);
     ImGui::InputFloat("Specular Scaler", &debug_ubo_1.adsn[2]);
-	ImGui::InputFloat4("Point Light Pos Intensity", &sponza_light.position_intensity[0]);
+	sponza_light.position_intensity[0] = std::cos(time) * 5;
+	sponza_light.position_intensity[1] = std::sin(time) * 5;
+	ImGui::InputFloat("Point Light Pos Intensity", &sponza_light.position_intensity[3]);
     ImGui::InputFloat3("Point Light Falloff Constants[Q,L,C]", &sponza_light.falloff_constants[0]);
 	ImGui::ColorEdit3("Point Light Color", &sponza_light.color[0]);
     ImGui::ColorEdit3("Directional Light color", &dlight.color.r);
@@ -919,8 +921,6 @@ int main(void) {
     engineGlUBO.bind(0);
     mainDCamera.tick();
     mainDCamera.ubo.bind(1);
-    sponza.mesh_inst.tick(perspectiveM, viewM);
-	pbr_model.tick(perspectiveM, viewM);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     pre_fx.bind();
@@ -929,7 +929,9 @@ int main(void) {
     if(!switch_render)
     {
       pre_fx.bind();
-	  //sponza.draw();
+	  sponza.mesh_inst.tick(perspectiveM, viewM);
+	  sponza.draw();
+	  pbr_model.tick(perspectiveM, viewM);
 	  pbr_model.draw();
 	  glBindFramebuffer(GL_FRAMEBUFFER, 0);
       pre_fx.textures[0].tex.bind(0);
