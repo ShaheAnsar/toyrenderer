@@ -51,6 +51,7 @@ namespace Rend{
     GLuint vao;
     GLuint vbo;
     bool success;
+	Mesh() {}
     Mesh(std::string path, std::string base_dir, fn_mat func_mat); // Load in mesh.
     //Mesh(std::vector<float>& vertices, std::size_t pos_off = 0,
     //	 std::size_t norm_off = 0, std::size_t uv_off = 0,

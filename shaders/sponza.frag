@@ -6,7 +6,7 @@ layout(location = 5) in vec2 uv;
 
 layout(location = 0) out vec4 color;
 
-layout(std140, binding = 0) uniform plight{
+layout(std140, binding = 5) uniform plight{
   vec4 pos_int; // Position and Intensity
   vec4 pcolor;
   vec4 fallof_c;
@@ -17,22 +17,28 @@ layout(std140, binding = 4) uniform dlight {
   vec4 dlight_color;
 };
 
-layout(std140, binding = 1) uniform mat{
+layout(std140, binding = 3) uniform mat{
   vec4 ambient_c; // <R, G, B, [Texture exists? 1 if true, 0 if no]>
   vec4 diffuse_c;
   vec4 specular_c;
 //  uvec4 bitmap; // Bit 0 corespons to an existing normal map
 };
 
-layout(std140, binding = 2) uniform camera_t{
+
+layout(std140, binding = 2) uniform debug{
+  vec4 adsn; //Ambient, Diffuse, Specular on/off
+};
+
+layout(std140, binding = 0) uniform time_slab{
+	float time;
+	float dt;
+};
+
+layout(std140, binding = 1) uniform camera_t{
   vec4 position;
   vec4 up;
   vec4 dir;
 }camera;
-
-layout(std140, binding = 3) uniform debug{
-  vec4 adsn; //Ambient, Diffuse, Specular on/off
-};
 
 layout(binding = 0) uniform sampler2D ambient_t;
 layout(binding = 1) uniform sampler2D diffuse_t;
@@ -108,6 +114,7 @@ void main() {
   vec4 diff = calc_diffuse();
   vec4 spec = calc_specular();
   vec4 ambi = calc_ambient();
+  //color = vec4(1.0f);
   color = vec4(diff.rgb + spec.rgb + ambi.rgb, diff.a * ambi.a);
   //if(( bitmap.w & 1 ) == 1) {
   //  //color = texture(normal_t, uv);

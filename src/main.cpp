@@ -153,6 +153,348 @@ void  APIENTRY debugCallback(GLenum source, GLenum type, GLuint id, GLenum sever
 
 }
 
+struct Sponza{
+	Rend::Shader _v;
+	Rend::Shader _f;
+	Rend::ShaderProgram sprog;
+	Rend::Mesh<basic_mat, void (*)(basic_mat&, 
+			tinyobj::material_t&, const std::string&)> mesh;
+	Rend::MeshInstance<basic_mat, void(*)(basic_mat&,
+			tinyobj::material_t&, const std::string&)> mesh_inst;
+	Sponza():
+		_v("./shaders/sponza_v.spv", GL_VERTEX_SHADER),
+		_f("./shaders/sponza_f.spv", GL_FRAGMENT_SHADER)
+	{
+		setup();
+	}
+	void setup() {
+		// Load in shader
+		sprog = Rend::ShaderProgram({_v, _f});
+		sprog.use_program();
+		auto fn_mat = [](basic_mat& m, tinyobj::material_t& m_t, const std::string& base_dir) -> void {
+			bool ambient_exists = !m_t.ambient_texname.empty();
+			bool diffuse_exists = !m_t.diffuse_texname.empty();
+			bool specular_exists = !m_t.specular_texname.empty();
+			bool normal_exists = !m_t.normal_texname.empty();
+			float ambient_existsf = ambient_exists ? 1.0f : 0.0f;
+			float diffuse_existsf = diffuse_exists ? 1.0f : 0.0f;
+			float specular_existsf = specular_exists ? 1.0f : 0.0f;
+			m.mat_ubo.ambient_c = {m_t.ambient[0],m_t.ambient[1],m_t.ambient[2], ambient_existsf};
+			m.mat_ubo.diffuse_c = {m_t.diffuse[0],m_t.diffuse[1],m_t.diffuse[2], diffuse_existsf};
+			m.mat_ubo.specular_c = {m_t.specular[0],m_t.specular[1],m_t.specular[2], specular_existsf};
+			m.mat_ubo.bitmap = glm::uvec4(0);
+			m.mat_ubo.bitmap[0] = normal_exists ? 1 : 0;
+			glGenBuffers(1, &m.ubo);
+			glBindBuffer(GL_UNIFORM_BUFFER, m.ubo);
+			glBufferData(GL_UNIFORM_BUFFER, sizeof(m.mat_ubo), &m.mat_ubo, GL_STREAM_DRAW);
+			glBindBuffer(GL_UNIFORM_BUFFER, 0);
+			if(ambient_exists) {
+				std::string tex_name = m_t.ambient_texname;
+				std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
+
+				m.ambient_t = tex_man.add_texture(base_dir + tex_name, GL_RGBA);
+			}
+			else {
+				m.ambient_t = -1;
+			}
+			if(diffuse_exists) {
+				std::string tex_name = m_t.diffuse_texname;
+				std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
+				m.diffuse_t =tex_man.add_texture(base_dir + tex_name, GL_RGBA);
+			}
+			else {
+				m.diffuse_t = -1;
+			}
+
+			if(specular_exists) {
+				std::string tex_name = m_t.specular_texname;
+				std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
+				m.specular_t = tex_man.add_texture(base_dir + tex_name, GL_RGBA);
+			}
+			else {
+				m.specular_t = -1;
+			}
+
+			if(normal_exists) {
+				std::string tex_name = m_t.normal_texname;
+				std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
+				m.normal_t = tex_man.add_texture(base_dir + tex_name, GL_RGBA);
+				flog << "Found normal map!";
+			}
+			else {
+				m.normal_t = -1;
+			}
+
+		};
+		mesh = Rend::Mesh<basic_mat, void (*)(basic_mat&, tinyobj::material_t&, const std::string&)>
+			("assets/sponza/sponza.obj", "assets/sponza/", fn_mat);
+		flog << "Regarding Sponza:\n"
+			<< "Materials: " << mesh.mats.size() << std::endl;
+		for(const auto& i : mesh.mats) {
+			flog << "Material Info =>\n"
+				<< "Ambient Color: " << to_string(i.mat_ubo.ambient_c) << "\n" 
+				<< "Diffuse Color: " << to_string(i.mat_ubo.diffuse_c) << "\n"
+				<< "Specular Color: " << to_string(i.mat_ubo.specular_c) << "\n"
+				<< "Ambient Texture: " << (i.ambient_t >= 0 ?
+						tex_man.texture_names[i.ambient_t]
+						: "None") << "\n"
+				<< "Diffuse Texture: " << (i.diffuse_t >= 0 ?
+						tex_man.texture_names[i.diffuse_t]
+						: "None") << "\n"
+				<< "Specular Texture: " << (i.specular_t >= 0 ?
+						tex_man.texture_names[i.specular_t]
+						: "None") << std::endl;
+		}
+		for(const auto&[mat_id, i, len] : mesh.mat_tuples) {
+			flog << "------\n"
+				<< "MAT ID: " << mat_id << "\n"
+				<< "I: " << i << "\n"
+				<< "LEN: " << len << "\n"
+				<< "------" << std::endl;
+		}
+		mesh_inst.mesh_ptr = &mesh;
+	}
+
+	void draw() {
+      sprog.use_program();
+      mesh_inst.ubo.bind(6);
+      glBindVertexArray(mesh.vao);
+      for (auto &[mat_i, i, len] : mesh.mat_tuples) {
+        if (mesh.mats[mat_i].ambient_t >= 0)
+          tex_man.get( mesh.mats[mat_i].ambient_t ).bind(0);
+        if (mesh.mats[mat_i].diffuse_t >= 0)
+          tex_man.get( mesh.mats[mat_i].diffuse_t ).bind(1);
+        if (mesh.mats[mat_i].specular_t >= 0)
+          tex_man.get( mesh.mats[mat_i].specular_t ).bind(2);
+        if (mesh.mats[mat_i].normal_t >= 0) {
+          tex_man.get( mesh.mats[mat_i].normal_t ).bind(3);
+        }
+        glBindBufferBase(GL_UNIFORM_BUFFER, 3, mesh.mats[mat_i].ubo);
+        glDrawArrays(GL_TRIANGLES, 3 * i, len * 3);
+      }
+	}
+};
+
+
+
+float cube_vertices[] = {
+    // positions          // normals           // texture coords
+    -0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f,  0.0f, 0.0f,
+     0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f,  1.0f, 0.0f,
+     0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,  1.0f, 1.0f,
+     0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,  1.0f, 1.0f,
+    -0.5f,  0.5f, -0.5f,  0.0f,  0.0f, -1.0f,  0.0f, 1.0f,
+    -0.5f, -0.5f, -0.5f,  0.0f,  0.0f, -1.0f,  0.0f, 0.0f,
+
+    -0.5f, -0.5f,  0.5f,  0.0f,  0.0f, 1.0f,   0.0f, 0.0f,
+     0.5f, -0.5f,  0.5f,  0.0f,  0.0f, 1.0f,   1.0f, 0.0f,
+     0.5f,  0.5f,  0.5f,  0.0f,  0.0f, 1.0f,   1.0f, 1.0f,
+     0.5f,  0.5f,  0.5f,  0.0f,  0.0f, 1.0f,   1.0f, 1.0f,
+    -0.5f,  0.5f,  0.5f,  0.0f,  0.0f, 1.0f,   0.0f, 1.0f,
+    -0.5f, -0.5f,  0.5f,  0.0f,  0.0f, 1.0f,   0.0f, 0.0f,
+
+    -0.5f,  0.5f,  0.5f, -1.0f,  0.0f,  0.0f,  1.0f, 0.0f,
+    -0.5f,  0.5f, -0.5f, -1.0f,  0.0f,  0.0f,  1.0f, 1.0f,
+    -0.5f, -0.5f, -0.5f, -1.0f,  0.0f,  0.0f,  0.0f, 1.0f,
+    -0.5f, -0.5f, -0.5f, -1.0f,  0.0f,  0.0f,  0.0f, 1.0f,
+    -0.5f, -0.5f,  0.5f, -1.0f,  0.0f,  0.0f,  0.0f, 0.0f,
+    -0.5f,  0.5f,  0.5f, -1.0f,  0.0f,  0.0f,  1.0f, 0.0f,
+
+     0.5f,  0.5f,  0.5f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f,
+     0.5f,  0.5f, -0.5f,  1.0f,  0.0f,  0.0f,  1.0f, 1.0f,
+     0.5f, -0.5f, -0.5f,  1.0f,  0.0f,  0.0f,  0.0f, 1.0f,
+     0.5f, -0.5f, -0.5f,  1.0f,  0.0f,  0.0f,  0.0f, 1.0f,
+     0.5f, -0.5f,  0.5f,  1.0f,  0.0f,  0.0f,  0.0f, 0.0f,
+     0.5f,  0.5f,  0.5f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f,
+
+    -0.5f, -0.5f, -0.5f,  0.0f, -1.0f,  0.0f,  0.0f, 1.0f,
+     0.5f, -0.5f, -0.5f,  0.0f, -1.0f,  0.0f,  1.0f, 1.0f,
+     0.5f, -0.5f,  0.5f,  0.0f, -1.0f,  0.0f,  1.0f, 0.0f,
+     0.5f, -0.5f,  0.5f,  0.0f, -1.0f,  0.0f,  1.0f, 0.0f,
+    -0.5f, -0.5f,  0.5f,  0.0f, -1.0f,  0.0f,  0.0f, 0.0f,
+    -0.5f, -0.5f, -0.5f,  0.0f, -1.0f,  0.0f,  0.0f, 1.0f,
+
+    -0.5f,  0.5f, -0.5f,  0.0f,  1.0f,  0.0f,  0.0f, 1.0f,
+     0.5f,  0.5f, -0.5f,  0.0f,  1.0f,  0.0f,  1.0f, 1.0f,
+     0.5f,  0.5f,  0.5f,  0.0f,  1.0f,  0.0f,  1.0f, 0.0f,
+     0.5f,  0.5f,  0.5f,  0.0f,  1.0f,  0.0f,  1.0f, 0.0f,
+    -0.5f,  0.5f,  0.5f,  0.0f,  1.0f,  0.0f,  0.0f, 0.0f,
+    -0.5f,  0.5f, -0.5f,  0.0f,  1.0f,  0.0f,  0.0f, 1.0f
+};
+
+
+
+struct PBRModel{
+	Rend::Shader _v;
+	Rend::Shader _f;
+	Rend::ShaderProgram sprog;
+	float* vertices;
+	GLuint vbo, vao;
+	glm::vec3 position;
+	glm::vec3 scale;
+	glm::quat rotation;
+	glm::mat4 model;
+	uniform_buffer_3d mvp_buf;
+	GLuint mvp_buf_ubo;
+	// Material props
+	glm::vec4 properties[2]; // 0 => Roughness
+	GLuint prop_ubo;
+	unsigned int sphereVAO;
+	unsigned int indexCount;
+	PBRModel() : _v("./shaders/default_pbr_v.spv", GL_VERTEX_SHADER),
+	_f("./shaders/default_pbr_f.spv", GL_FRAGMENT_SHADER), sprog({_v, _f}),
+	vertices(cube_vertices), model(1.0f), rotation(glm::cos(0.0f), glm::vec3(0.0f)), position(0.0f), scale(1.0f),
+	sphereVAO(0), indexCount(0)
+	{
+		// Geometry
+		glGenBuffers(1, &vbo);
+		glGenVertexArrays(1, &vao);
+		glBindVertexArray(vao);
+		glBindBuffer(GL_ARRAY_BUFFER, vbo);
+		glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 8 * 36, cube_vertices,
+				GL_STATIC_DRAW);
+		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
+		glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3 * sizeof(float)));
+		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(6 * sizeof(float)));
+		glEnableVertexAttribArray(0);
+		glEnableVertexAttribArray(1);
+		glEnableVertexAttribArray(2);
+		glBindVertexArray(0);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+		model = glm::mat4(1.0f);
+		model = glm::scale(glm::mat4(1.0f), scale) * model;
+		model = glm::toMat4(rotation) * model;
+		model = glm::translate(glm::mat4(1.0f), position) * model;
+		// Sphere setup
+		setup_sphere();
+		// Material constants
+		glGenBuffers(1, &prop_ubo);
+		glBindBuffer(GL_UNIFORM_BUFFER, prop_ubo);
+		glBufferData(GL_UNIFORM_BUFFER, sizeof(float) * 4 * 2, &properties[0][0], GL_DYNAMIC_READ);
+		glBindBufferBase(GL_UNIFORM_BUFFER, 7, prop_ubo);
+		glBindBuffer(GL_UNIFORM_BUFFER, 0);
+	}
+
+	void tick(glm::mat4 perspectiveM, glm::mat4 viewM) {
+		model = glm::mat4(1.0f);
+		model = glm::scale(glm::mat4(1.0f), scale) * model;
+		model = glm::toMat4(rotation) * model;
+		model = glm::translate(glm::mat4(1.0f), position) * model;
+		mvp_buf.mvp = perspectiveM * viewM * model;
+		mvp_buf.model = model;
+		mvp_buf.normalM = glm::mat4(1.0f);
+		mvp_buf.texcoord_offset = glm::vec4(0.0f);
+		glGenBuffers(1, &mvp_buf_ubo);
+		glBindBuffer(GL_UNIFORM_BUFFER, mvp_buf_ubo);
+		glBufferData(GL_UNIFORM_BUFFER, sizeof(uniform_buffer_3d), &mvp_buf, GL_DYNAMIC_READ);
+		glBindBufferBase(GL_UNIFORM_BUFFER, 6, mvp_buf_ubo);
+		glBindBuffer(GL_UNIFORM_BUFFER, prop_ubo);
+		glBufferData(GL_UNIFORM_BUFFER, sizeof(float) * 4 * 2, &properties[0][0], GL_DYNAMIC_READ);
+		glBindBuffer(GL_UNIFORM_BUFFER, 0);
+	}
+
+	void setup_sphere() {
+		glGenVertexArrays(1, &sphereVAO);
+
+		unsigned int vbo, ebo;
+		glGenBuffers(1, &vbo);
+		glGenBuffers(1, &ebo);
+
+		std::vector<glm::vec3> positions;
+		std::vector<glm::vec2> uv;
+		std::vector<glm::vec3> normals;
+		std::vector<unsigned int> indices;
+
+		const unsigned int X_SEGMENTS = 64;
+		const unsigned int Y_SEGMENTS = 64;
+		const float PI = 3.14159265359f;
+		for (unsigned int x = 0; x <= X_SEGMENTS; ++x)
+		{
+			for (unsigned int y = 0; y <= Y_SEGMENTS; ++y)
+			{
+				float xSegment = (float)x / (float)X_SEGMENTS;
+				float ySegment = (float)y / (float)Y_SEGMENTS;
+				float xPos = std::cos(xSegment * 2.0f * PI) * std::sin(ySegment * PI);
+				float yPos = std::cos(ySegment * PI);
+				float zPos = std::sin(xSegment * 2.0f * PI) * std::sin(ySegment * PI);
+
+				positions.push_back(glm::vec3(xPos, yPos, zPos));
+				uv.push_back(glm::vec2(xSegment, ySegment));
+				normals.push_back(glm::vec3(xPos, yPos, zPos));
+			}
+		}
+
+		bool oddRow = false;
+		for (unsigned int y = 0; y < Y_SEGMENTS; ++y)
+		{
+			if (!oddRow) // even rows: y == 0, y == 2; and so on
+			{
+				for (unsigned int x = 0; x <= X_SEGMENTS; ++x)
+				{
+					indices.push_back(y       * (X_SEGMENTS + 1) + x);
+					indices.push_back((y + 1) * (X_SEGMENTS + 1) + x);
+				}
+			}
+			else
+			{
+				for (int x = X_SEGMENTS; x >= 0; --x)
+				{
+					indices.push_back((y + 1) * (X_SEGMENTS + 1) + x);
+					indices.push_back(y       * (X_SEGMENTS + 1) + x);
+				}
+			}
+			oddRow = !oddRow;
+		}
+		indexCount = static_cast<unsigned int>(indices.size());
+
+		std::vector<float> data;
+		for (unsigned int i = 0; i < positions.size(); ++i)
+		{
+			data.push_back(positions[i].x);
+			data.push_back(positions[i].y);
+			data.push_back(positions[i].z);           
+			if (normals.size() > 0)
+			{
+				data.push_back(normals[i].x);
+				data.push_back(normals[i].y);
+				data.push_back(normals[i].z);
+			}
+			if (uv.size() > 0)
+			{
+				data.push_back(uv[i].x);
+				data.push_back(uv[i].y);
+			}
+		}
+		glBindVertexArray(sphereVAO);
+		glBindBuffer(GL_ARRAY_BUFFER, vbo);
+		glBufferData(GL_ARRAY_BUFFER, data.size() * sizeof(float), &data[0], GL_STATIC_DRAW);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), &indices[0], GL_STATIC_DRAW);
+		unsigned int stride = (3 + 2 + 3) * sizeof(float);
+		glEnableVertexAttribArray(0);
+		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)0);
+		glEnableVertexAttribArray(1);        
+		glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void*)(3 * sizeof(float)));
+		glEnableVertexAttribArray(2);
+		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void*)(6 * sizeof(float)));        
+	}
+
+
+	void draw() {
+		//glBindBuffer(GL_ARRAY_BUFFER);
+		sprog.use_program();
+		glBindVertexArray(sphereVAO);
+		glDrawElements(GL_TRIANGLE_STRIP, indexCount, GL_UNSIGNED_INT, 0);
+		//glBindVertexArray(vao);
+		//glDisable(GL_CULL_FACE);
+		//glDrawArrays(GL_TRIANGLES, 0, 36);
+		//glDisable(GL_CULL_FACE);
+	}
+	void renderSphere()
+	{
+	}
+};
+
 static void setup() {
   flog.rdbuf()->pubsetbuf(0,0);
   //glog.rdbuf()->pubsetbuf(0,0);
@@ -188,6 +530,7 @@ static void setup() {
   glEnable(GL_CULL_FACE);
   glEnable(GL_DEBUG_OUTPUT);
   glEnable(GL_BLEND);
+  //glEnable(GL_FRAMEBUFFER_SRGB);
   glDebugMessageCallback(debugCallback, nullptr);
   glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, NULL, GL_TRUE);
   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -232,10 +575,6 @@ int main(void) {
 			      glm::vec4{0.0000001f, 0.00001f, 0.3f, 0.0f}
   };
 
-  Rend::Shader sponza_v("./shaders/sponza_v.spv", GL_VERTEX_SHADER);
-  Rend::Shader sponza_f("./shaders/sponza_test.gen_f.spv", GL_FRAGMENT_SHADER);
-  Rend::ShaderProgram sponza_prog({sponza_v, sponza_f});
-  sponza_prog.use_program();
 
   GLuint sponza_light_ubo;
   glGenBuffers(1, &sponza_light_ubo);
@@ -244,116 +583,13 @@ int main(void) {
   glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
   glBindBufferBase(GL_UNIFORM_BUFFER, 0, 0);
-  glBindBufferBase(GL_UNIFORM_BUFFER, 0, sponza_light_ubo);
+  glBindBufferBase(GL_UNIFORM_BUFFER, 5, sponza_light_ubo);
   glBindBuffer(GL_UNIFORM_BUFFER, 0);
-
-  auto fn_mat = [](basic_mat& m, tinyobj::material_t& m_t, const std::string& base_dir) -> void {
-		  bool ambient_exists = !m_t.ambient_texname.empty();
-		  bool diffuse_exists = !m_t.diffuse_texname.empty();
-		  bool specular_exists = !m_t.specular_texname.empty();
-		  bool normal_exists = !m_t.normal_texname.empty();
-		  float ambient_existsf = ambient_exists ? 1.0f : 0.0f;
-		  float diffuse_existsf = diffuse_exists ? 1.0f : 0.0f;
-		  float specular_existsf = specular_exists ? 1.0f : 0.0f;
-		  m.mat_ubo.ambient_c = {m_t.ambient[0],m_t.ambient[1],m_t.ambient[2], ambient_existsf};
-		  m.mat_ubo.diffuse_c = {m_t.diffuse[0],m_t.diffuse[1],m_t.diffuse[2], diffuse_existsf};
-		  m.mat_ubo.specular_c = {m_t.specular[0],m_t.specular[1],m_t.specular[2], specular_existsf};
-		  m.mat_ubo.bitmap = glm::uvec4(0);
-		  m.mat_ubo.bitmap[0] = normal_exists ? 1 : 0;
-		  glGenBuffers(1, &m.ubo);
-		  glBindBuffer(GL_UNIFORM_BUFFER, m.ubo);
-		  glBufferData(GL_UNIFORM_BUFFER, sizeof(m.mat_ubo), &m.mat_ubo, GL_STREAM_DRAW);
-		  glBindBuffer(GL_UNIFORM_BUFFER, 0);
-		  if(ambient_exists) {
-		    std::string tex_name = m_t.ambient_texname;
-		    std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
-		    
-		    m.ambient_t = tex_man.add_texture(base_dir + tex_name, GL_RGBA);
-		  }
-		  else {
-		    m.ambient_t = -1;
-		  }
-		  if(diffuse_exists) {
-		    std::string tex_name = m_t.diffuse_texname;
-		    std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
-		    m.diffuse_t =tex_man.add_texture(base_dir + tex_name, GL_RGBA);
-		  }
-		  else {
-		    m.diffuse_t = -1;
-		  }
-
-		  if(specular_exists) {
-		    std::string tex_name = m_t.specular_texname;
-		    std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
-		    m.specular_t = tex_man.add_texture(base_dir + tex_name, GL_RGBA);
-		  }
-		  else {
-		    m.specular_t = -1;
-		  }
-
-		  if(normal_exists) {
-		    std::string tex_name = m_t.normal_texname;
-		    std::replace(tex_name.begin(), tex_name.end(), '\\', '/');
-		    m.normal_t = tex_man.add_texture(base_dir + tex_name, GL_RGBA);
-		    flog << "Found normal map!";
-		  }
-		  else {
-		    m.normal_t = -1;
-		  }
-
-		};
-  Rend::Mesh<basic_mat, void (*)(basic_mat&, tinyobj::material_t&, const std::string&)>
-    sponza_test("assets/sponza/sponza.obj", "assets/sponza/", fn_mat);
-  flog << "Regarding Sponza:\n"
-       << "Materials: " << sponza_test.mats.size() << std::endl;
-  for(const auto& i : sponza_test.mats) {
-    flog << "Material Info =>\n"
-	 << "Ambient Color: " << to_string(i.mat_ubo.ambient_c) << "\n" 
-	 << "Diffuse Color: " << to_string(i.mat_ubo.diffuse_c) << "\n"
-	 << "Specular Color: " << to_string(i.mat_ubo.specular_c) << "\n"
-	 << "Ambient Texture: " << (i.ambient_t >= 0 ?
-				    tex_man.texture_names[i.ambient_t]
-				    : "None") << "\n"
-	 << "Diffuse Texture: " << (i.diffuse_t >= 0 ?
-				    tex_man.texture_names[i.diffuse_t]
-				    : "None") << "\n"
-	 << "Specular Texture: " << (i.specular_t >= 0 ?
-				     tex_man.texture_names[i.specular_t]
-				     : "None") << std::endl;
-  }
-  for(const auto&[mat_id, i, len] : sponza_test.mat_tuples) {
-    flog << "------\n"
-	 << "MAT ID: " << mat_id << "\n"
-	 << "I: " << i << "\n"
-	 << "LEN: " << len << "\n"
-	 << "------" << std::endl;
-  }
-  Rend::MeshInstance<basic_mat, void(*)(basic_mat&, tinyobj::material_t&, const std::string&)> sponza_inst;
-  sponza_inst.mesh_ptr = &sponza_test;
-  Rend::Mesh<basic_mat, void (*)(basic_mat&, tinyobj::material_t&, const std::string&)>
-    buddha("assets/buddha/buddha.obj", "assets/buddha/", fn_mat);
-  Rend::Texture cel_shade("assets/LUTS/cel_shade.png");
-  cel_shade.bind(0);
-  cel_shade.set_param(GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-  cel_shade.set_param(GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-  cel_shade.set_param(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  cel_shade.set_param(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  Rend::Shader buddha_v("shaders/buddha_v.spv", GL_VERTEX_SHADER);
-  Rend::Shader buddha_f("shaders/buddha_f.spv", GL_FRAGMENT_SHADER);
-  Rend::Shader buddha_outline_f("shaders/outline_f.spv", GL_FRAGMENT_SHADER);
-  Rend::ShaderProgram buddha_outline_prog({buddha_v, buddha_outline_f});
-  Rend::ShaderProgram buddha_prog( {buddha_v, buddha_f} );
-  glBindVertexArray(buddha.vao);
-  glBindBuffer(GL_ARRAY_BUFFER, buddha.vbo);
-  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6*sizeof(float), (void*)0);
-  glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6*sizeof(float), (void*)(sizeof(float)*3));
-  glEnableVertexAttribArray(0);
-  glEnableVertexAttribArray(1);
-  Rend::UniformBuffer buddha_ubo(uniform_buffer_3d{
-    });
-  sponza_prog.use_program();
-  glBindVertexArray(sponza_test.vao);
-  glBindBuffer(GL_ARRAY_BUFFER, sponza_test.vbo);
+  Sponza sponza;
+  PBRModel pbr_model;
+  sponza.sprog.use_program();
+  glBindVertexArray(sponza.mesh.vao);
+  glBindBuffer(GL_ARRAY_BUFFER, sponza.mesh.vbo);
   glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8*sizeof(float), (void*)0);
   glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8*sizeof(float), (void*)(sizeof(float)*3));
   glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8*sizeof(float), (void*)(sizeof(float)*6));
@@ -363,43 +599,27 @@ int main(void) {
   glBindVertexArray(0);
   glBindBuffer(GL_ARRAY_BUFFER, 0);
   
-  Rend::FrameBuffer sponza_fb{
-			      "Sponza Framebuffer",
-			      {
-			       Rend::FBTexture{Rend::Texture{}},
-			       Rend::FBTexture{Rend::Texture{GL_DEPTH_COMPONENT}, Rend::FBTextureType::DEPTH_ATTACHMENT}
-			      }
+  Rend::FrameBuffer pre_fx{ // Frame buffer used before post fx
+	  "PreFX FB",
+	  {
+		  Rend::FBTexture{Rend::Texture{}}, // Color
+		  Rend::FBTexture{Rend::Texture{GL_DEPTH_COMPONENT}, Rend::FBTextureType::DEPTH_ATTACHMENT} // Depth
+	  }
   };
-  Rend::Texture& sponza_colorT = sponza_fb.textures[0].tex;
-  Rend::Texture& sponza_depthT = sponza_fb.textures[1].tex;
-  sponza_fb.attach_attachments();
-  if(!sponza_fb.is_complete()) {
+  pre_fx.attach_attachments();
+
+  if(!pre_fx.is_complete()) {
     err("Sponza Framebuffer not complete");
   }
-  Rend::Texture buddha_depth_tex{GL_DEPTH_COMPONENT};
-  Rend::Texture buddha_color_tex;
-  Rend::Texture buddha_color_tex2;
-  Rend::FBTexture buddha_depth_fbtex(buddha_depth_tex, Rend::FBTextureType::DEPTH_ATTACHMENT);
-  Rend::FBTexture buddha_color_fbtex(buddha_color_tex);
-  Rend::FBTexture buddha_color_fbtex2(buddha_color_tex2, Rend::FBTextureType::COLOR_ATTACHMENT, 1);
-  Rend::FrameBuffer buddha_fb{"Test FrameBuffer"};
-  glBindFramebuffer(GL_FRAMEBUFFER, buddha_fb.fbo);
-  buddha_fb.textures.push_back(buddha_color_fbtex);
-  buddha_fb.textures.push_back(buddha_color_fbtex2);
-  buddha_fb.textures.push_back(buddha_depth_fbtex);
-  buddha_fb.attach_attachments();
-  if(!buddha_fb.is_complete()) {
-    err("Test FB not complete");
-  }
-  Rend::FrameBuffer postfx_fb{
+  Rend::FrameBuffer quad_fb{
     "Postprocessing FB",
       {
-	Rend::FBTexture{ Rend::Texture() }
+	Rend::FBTexture{ Rend::Texture() } // Color
       }
   };
-  Rend::Texture& postfx_colorT = postfx_fb.textures[0].tex;
-  postfx_fb.attach_attachments();
-  if(!postfx_fb.is_complete()) {
+  Rend::Texture& quad_colorT = quad_fb.textures[0].tex;
+  quad_fb.attach_attachments();
+  if(!quad_fb.is_complete()) {
     err("PostFX FB not complete");
   }
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -531,18 +751,15 @@ int main(void) {
   glm::vec3 buddha_pos = glm::vec3(0.0f, 100.0f, 0.0f);
   glm::vec3 buddha_scale = glm::vec3(100.0f);
   glm::vec4 buddha_outline_col = glm::vec4(1.0f);
-  GLuint buddha_outline_ubo;
-  glGenBuffers(1, &buddha_outline_ubo);
-  glBindBufferBase(GL_UNIFORM_BUFFER, 6, buddha_outline_ubo);
   glm::vec3 camera_pos{136.f, 150.f, -8.f};
   glm::vec4 camera_ubo_data {camera_pos, 1.0f};
   GLuint camera_ubo;
   glGenBuffers(1, &camera_ubo);
-  glBindBufferBase(GL_UNIFORM_BUFFER, 2, camera_ubo);
+  glBindBufferBase(GL_UNIFORM_BUFFER, 1, camera_ubo);
   GLuint debug_ubo_name;
   debug_ubo debug_ubo_1;
   glGenBuffers(1, &debug_ubo_name);
-  glBindBufferBase(GL_UNIFORM_BUFFER, 3, debug_ubo_name);
+  glBindBufferBase(GL_UNIFORM_BUFFER, 2, debug_ubo_name);
   directional_light dlight;
   dlight.color = glm::vec4{0.0f};
   dlight.direction_intensity = glm::vec4{0.0f};
@@ -566,7 +783,7 @@ int main(void) {
   int R_KEY_pressed = GLFW_RELEASE;
   float R_KEY_timer = 0.0f;
   bool switch_render = false;
-  glBindVertexArray(sponza_test.vao);
+  glBindVertexArray(sponza.mesh.vao);
   while (!glfwWindowShouldClose(win)) {
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
@@ -577,30 +794,31 @@ int main(void) {
     ImGui::InputFloat("Ambient Scaler", &debug_ubo_1.adsn[0]);
     ImGui::InputFloat("Diffuse Scaler", &debug_ubo_1.adsn[1]);
     ImGui::InputFloat("Specular Scaler", &debug_ubo_1.adsn[2]);
+	ImGui::InputFloat4("Point Light Pos Intensity", &sponza_light.position_intensity[0]);
     ImGui::InputFloat3("Point Light Falloff Constants[Q,L,C]", &sponza_light.falloff_constants[0]);
+	ImGui::ColorEdit3("Point Light Color", &sponza_light.color[0]);
     ImGui::ColorEdit3("Directional Light color", &dlight.color.r);
     ImGui::InputFloat3("Directional Light direction", &dlight.direction_intensity.x);
     ImGui::InputFloat("Directional Light Intensity", &dlight.direction_intensity.w);
-    ImGui::InputFloat3("Buddha Position", &buddha_pos[0]);
-    ImGui::InputFloat3("Buddha Scale", &buddha_scale[0]);
-    ImGui::ColorEdit3("Buddha Outline Color", &buddha_outline_col[0]);
-    ImGui::InputFloat3("Sponza Position", &sponza_inst.position[0]);
-    ImGui::InputFloat3("Sponza Scale", &sponza_inst.scale[0]);
-    ImGui::InputFloat4("Sponza Rotation [vhat, u]", &sponza_inst.rotation[0]);
+    ImGui::InputFloat3("Sponza Position", &sponza.mesh_inst.position[0]);
+    ImGui::InputFloat3("Sponza Scale", &sponza.mesh_inst.scale[0]);
+    ImGui::InputFloat4("Sponza Rotation [vhat, u]", &sponza.mesh_inst.rotation[0]);
+	ImGui::InputFloat3("Cube Position", &pbr_model.position[0]);
+	ImGui::InputFloat3("Cube Scale", &pbr_model.scale[0]);
+	ImGui::InputFloat4("Rough, F0, Metal", &pbr_model.properties[0][0]);
+	ImGui::InputFloat3("Cube Color", &pbr_model.properties[1][0]);
     if(ImGui::Button("Switch Render")) {
       switch_render = !switch_render;
     }
     if(ImGui::Button("Reload Sponza Shader")) {
-      sponza_prog.reload();
+      sponza.sprog.reload();
     }
-    bool reload_buddha_shaders = ImGui::Button("Reload Buddha Shader");
-    if(reload_buddha_shaders) {
-      buddha_prog.reload();
-    }
-    if(ImGui::Button("Reload Sponza Buddha FB Shader")) {
+	if(ImGui::Button("Reload PBR Shader"))
+		pbr_model.sprog.reload();
+    if(ImGui::Button("Reload POSTFX1 Shader")) {
       quad_prog.reload();
     }
-    if(ImGui::Button("Reload POSTFX shader")) {
+    if(ImGui::Button("Reload POSTFX2 shader")) {
       quad_prog2.reload();
     }
     if(ImGui::Button("Reload Simulation Shaders")) {
@@ -684,14 +902,6 @@ int main(void) {
     ImGui::EndChild();
     ImGui::End();
     glm::mat4 viewM = mainDCamera.getViewM();
-    buddha_modelM = glm::translate(glm::mat4(1.0f), buddha_pos);
-    buddha_modelM *= glm::scale(glm::mat4(1.0f), buddha_scale);
-    //sponza_ubo_data.mvp = perspectiveM * viewM;
-    uniform_buffer_3d& buddha_ubo_data = buddha_ubo.buffer;
-    buddha_ubo_data.mvp = perspectiveM * viewM * buddha_modelM;
-    buddha_ubo_data.model = buddha_modelM;
-    buddha_ubo_data.normalM = glm::transpose(glm::inverse(buddha_modelM));
-    buddha_ubo_data.texcoord_offset = glm::vec4(0.0f);
     glm::mat4 viewM_skybox = glm::mat4(glm::mat3(viewM));
     skybox_ubo_data.mvp = perspectiveM * viewM_skybox;
     skybox_ubo_data.normalM = viewM_skybox;
@@ -701,87 +911,35 @@ int main(void) {
     glBufferData(GL_UNIFORM_BUFFER, sizeof(dlight), &dlight, GL_STREAM_DRAW);
     glBindBuffer(GL_UNIFORM_BUFFER, sponza_light_ubo);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(sponza_light), &sponza_light, GL_STREAM_DRAW);
-    buddha_ubo.upload();
-    glBindBuffer(GL_UNIFORM_BUFFER, buddha_outline_ubo);
-    glBufferData(GL_UNIFORM_BUFFER, sizeof(glm::vec4), &buddha_outline_col, GL_STREAM_DRAW);
     glBindBuffer(GL_UNIFORM_BUFFER, skybox_ubo);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(uniform_buffer_3d), &skybox_ubo_data,
 		 GL_STREAM_DRAW);
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
     engineGlUBO.upload();
-    engineGlUBO.bind(20);
+    engineGlUBO.bind(0);
     mainDCamera.tick();
-    mainDCamera.ubo.bind(2);
-    sponza_inst.tick(perspectiveM, viewM);
+    mainDCamera.ubo.bind(1);
+    sponza.mesh_inst.tick(perspectiveM, viewM);
+	pbr_model.tick(perspectiveM, viewM);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-    sponza_fb.bind();
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    buddha_fb.bind();
+    pre_fx.bind();
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if(!switch_render)
     {
-      sponza_fb.bind();
-      sponza_prog.use_program();
-      sponza_inst.ubo.bind(5);
-      glBindVertexArray(sponza_test.vao);
-      for (auto &[mat_i, i, len] : sponza_test.mat_tuples) {
-        if (sponza_test.mats[mat_i].ambient_t >= 0)
-          tex_man.get( sponza_test.mats[mat_i].ambient_t ).bind(0);
-        if (sponza_test.mats[mat_i].diffuse_t >= 0)
-          tex_man.get( sponza_test.mats[mat_i].diffuse_t ).bind(1);
-        if (sponza_test.mats[mat_i].specular_t >= 0)
-          tex_man.get( sponza_test.mats[mat_i].specular_t ).bind(2);
-        if (sponza_test.mats[mat_i].normal_t >= 0) {
-          tex_man.get( sponza_test.mats[mat_i].normal_t ).bind(3);
-        }
-        glBindBufferBase(GL_UNIFORM_BUFFER, 1, sponza_test.mats[mat_i].ubo);
-        glDrawArrays(GL_TRIANGLES, 3 * i, len * 3);
-      }
-      glActiveTexture(GL_TEXTURE3);
-      glBindTexture(GL_TEXTURE_CUBE_MAP, skybox);
-      glBindVertexArray(skybox_vao);
-      glBindBufferBase(GL_UNIFORM_BUFFER, 5, skybox_ubo);
-      skybox_prog.use_program();
-      //glDrawArrays(GL_TRIANGLES, 0, skyboxVertices.size() / 3);
-
-      buddha_fb.bind();
-      buddha_ubo.bind(5);
-      glBindVertexArray(buddha.vao);
-      buddha_prog.use_program();
-      for (auto &[mat_i, i, len] : buddha.mat_tuples) {
-        if (buddha.mats.empty())
-          goto buddha_matskip;
-        if (buddha.mats[mat_i].ambient_t >= 0)
-          tex_man.get(buddha.mats[mat_i].ambient_t).bind(0);
-        if (buddha.mats[mat_i].diffuse_t >= 0)
-          tex_man.get( buddha.mats[mat_i].diffuse_t ).bind(1);
-        if (buddha.mats[mat_i].specular_t >= 0)
-          tex_man.get( buddha.mats[mat_i].specular_t ).bind(2);
-        glBindBufferBase(GL_UNIFORM_BUFFER, 1, buddha.mats[mat_i].ubo);
-      buddha_matskip:
-        cel_shade.bind(0);
-        glDrawArrays(GL_TRIANGLES, 3 * i, len * 3);
-      }
-
-      // glBindFramebuffer(GL_FRAMEBUFFER, 0);
-      postfx_fb.bind();
-      sponza_colorT.bind(0);
-      sponza_depthT.bind(1);
-      buddha_color_tex.bind(2);
-      buddha_depth_tex.bind(3);
-      buddha_color_tex2.bind(4);
-      glBindVertexArray(quad_vao);
+      pre_fx.bind();
+	  //sponza.draw();
+	  pbr_model.draw();
+	  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+      pre_fx.textures[0].tex.bind(0);
+      pre_fx.textures[1].tex.bind(1);
       quad_prog.use_program();
+      glBindVertexArray(quad_vao);
+	  glDisable(GL_DEPTH_TEST);
       glDrawArrays(GL_TRIANGLES, 0, quad.size() / 4);
+	  glEnable(GL_DEPTH_TEST);
       glBindFramebuffer(GL_FRAMEBUFFER, 0);
-      glDepthMask(GL_FALSE);
-      quad_prog2.use_program();
-      postfx_colorT.bind(0);
-      glDrawArrays(GL_TRIANGLES, 0, quad.size() / 4);
-      //glDepthMask(0xff);
-	  glDepthMask(GL_TRUE);
     } else {
       glBindFramebuffer(GL_FRAMEBUFFER, 0);
       sim_ubo.buffer = mainDCamera.getViewM();

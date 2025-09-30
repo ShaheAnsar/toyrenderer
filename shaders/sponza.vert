@@ -9,7 +9,7 @@ layout(location = 3) out vec3 opos;
 layout(location = 4) out vec3 onormal;
 layout(location = 5) out vec2 ouv;
 
-layout(std140, binding = 5) uniform uniform_buffer {
+layout(std140, binding = 6) uniform uniform_buffer {
   mat4 mvp;
   mat4 model;
   mat4 normalM;

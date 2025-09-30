@@ -41,7 +41,7 @@ namespace Rend{
     
     void (*normal_calc_fn)(glm::mat4* normalM);
     // Stuff that needs to be done every frame. Will calculate the necessary matrices.
-    inline void tick(const glm::mat4& perspectiveM, const glm::mat4& viewM) {
+	inline void tick(const glm::mat4& perspectiveM, const glm::mat4& viewM) {
       glm::mat4& model = ubo.buffer.modelM;
       model = glm::mat4(1.0f);
       model = glm::scale(glm::mat4(1.0f), scale) * model;
